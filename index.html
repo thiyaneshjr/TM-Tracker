@@ -7,2320 +7,1126 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="TM Tracker" />
-  <meta name="description" content="TM Tracker — Daily morning planning, EOD execution, break tracking, 9:40 PM phone reminders, and Notification by Thiyanesh coaching for Thiyanesh & Meenal." />
-  <title>TM Tracker — Thiyanesh &amp; Meenal Daily Tracker</title>
+  <title>TM Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
           },
-          boxShadow: {
-            soft: '0 8px 30px -10px rgba(15, 23, 42, 0.08)',
-            card: '0 2px 12px -3px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.04)',
-          }
-        }
-      }
+        },
+      },
     };
   </script>
   <style>
-    @keyframes fadeSlideUp {
-      from {
-        opacity: 0;
-        transform: translateY(12px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    .animate-fade-slide-up {
-      animation: fadeSlideUp 0.25s ease-out forwards;
-    }
-    /* Custom subtle scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+    .animate-slide-up {
+      animation: slideUp 0.2s ease-out forwards;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900 min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
   <div id="root" class="flex-1 flex flex-col"></div>
 
-  <!-- React & ReactDOM via UMD for zero-build runnable single-file preview -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <!-- Babel standalone to compile JSX cleanly in the browser -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-  <!-- Dynamic PWA Manifest & Inline Service Worker for Native Mobile Push Notifications -->
+  <!-- Lightweight PWA Manifest & Service Worker for Native Phone Alerts -->
   <script>
-    (function setupPulseTrackPWA() {
-      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0f172a"/><circle cx="96" cy="96" r="56" fill="none" stroke="#6366f1" stroke-width="14"/><path d="M72 97l16 16 34-34" fill="none" stroke="#34d399" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    (function initPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0f172a"/><path d="M62 98l22 22 46-46" fill="none" stroke="#34d399" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
-      window.__PULSETRACK_ICON_URL__ = iconUrl;
+      window.__TM_ICON__ = iconUrl;
 
-      // Inject dynamic Web App Manifest so "Add to Home Screen" installs cleanly on Android & iOS
       try {
         const manifest = {
-          name: 'TM Tracker — Thiyanesh & Meenal',
+          name: 'TM Tracker',
           short_name: 'TM Tracker',
-          description: 'Daily task tracker with native phone notifications by Thiyanesh',
           start_url: '.',
           display: 'standalone',
           background_color: '#f8fafc',
           theme_color: '#0f172a',
-          icons: [
-            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-          ]
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }],
         };
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
         const link = document.createElement('link');
         link.rel = 'manifest';
-        link.href = URL.createObjectURL(manifestBlob);
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
         document.head.appendChild(link);
-      } catch (e) {
-        console.warn('Dynamic manifest skipped:', e);
-      }
+      } catch (e) {}
 
-      // Register lightweight Service Worker so Android Chrome & iOS PWAs support registration.showNotification()
       if ('serviceWorker' in navigator) {
         try {
           const swCode = `
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('notificationclick', (event) => {
-              event.notification.close();
-              event.waitUntil(
-                self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-                  for (const client of clientList) {
-                    if ('focus' in client) return client.focus();
-                  }
-                  if (self.clients.openWindow) return self.clients.openWindow('./');
-                })
-              );
+            self.addEventListener('install', () => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('notificationclick', (e) => {
+              e.notification.close();
+              e.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => {
+                if (list.length > 0 && 'focus' in list[0]) return list[0].focus();
+                if (self.clients.openWindow) return self.clients.openWindow('./');
+              }));
             });
           `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).then((reg) => {
-            window.__PULSETRACK_SW_REG__ = reg;
-          }).catch(() => {
-            // Blob SW can be restricted on certain preview origins; fallback to direct Notification()
-          });
-        } catch (e) {
-          console.warn('SW registration fallback active:', e);
-        }
+          navigator.serviceWorker
+            .register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' })))
+            .then((reg) => { window.__TM_SW__ = reg; })
+            .catch(() => {});
+        } catch (e) {}
       }
     })();
   </script>
 
   <script type="text/babel">
-    const { useState, useEffect, useMemo, useRef } = React;
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // =========================================================================
-    // 1. CONSTANTS & INITIAL SEED DATA
+    // CONSTANTS & HELPERS
     // =========================================================================
-    const STORAGE_KEY = 'pulsetrack_tm_v1';
-    const DEFAULT_PINS = {
-      Thiyanesh: '1111',
-      Meenal: '2222',
-    };
-
-    const CATEGORIES = ['Work', 'Ops', 'Personal', 'Health', 'Learning'];
+    const STORAGE_KEY = 'tm_tracker_minimal_v2';
+    const DEFAULT_PINS = { Thiyanesh: '1111', Meenal: '2222' };
     const PRIORITIES = ['High', 'Medium', 'Low'];
-    const STATUSES = ['Pending', 'Completed', 'Partially Done', 'Carried Over'];
+    const EOD_STATUSES = ['Pending', 'Completed', 'Partially Done', 'Carried Over'];
 
     function getTodayISO() {
       const now = new Date();
-      const offsetMs = now.getTimezoneOffset() * 60000;
-      return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     }
 
-    function getYesterdayISO(baseDateStr) {
+    function formatTimeNow(d = new Date()) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatMins(mins) {
+      const m = Math.max(0, Math.round(Number(mins) || 0));
+      if (m < 60) return `${m}m`;
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      return rem === 0 ? `${h}h` : `${h}h ${rem}m`;
+    }
+
+    function readSheetUrlFromQuery() {
       try {
-        const parts = baseDateStr.split('-').map(Number);
-        const dt = new Date(parts[0], parts[1] - 1, parts[2] - 1);
-        return dt.toISOString().slice(0, 10);
-      } catch {
-        return getTodayISO();
-      }
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get('sheet');
+        if (raw && raw.startsWith('https://script.google.com/')) {
+          return raw.trim();
+        }
+      } catch (e) {}
+      return '';
     }
 
-    function formatClockTime(date = new Date()) {
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
+    function buildNotificationByThiyanesh(person, tasks, breakMins, is940Reminder = false) {
+      const total = tasks.length;
+      const done = tasks.filter((t) => t.status === 'Completed').length;
+      const incomplete = tasks.filter((t) => t.status !== 'Completed');
+      const focusMins = tasks.reduce((sum, t) => sum + (Number(t.timeSpentMins) || 0), 0);
 
-    function formatDurationMins(mins) {
-      const safe = Math.max(0, Math.round(Number(mins) || 0));
-      const h = Math.floor(safe / 60);
-      const m = safe % 60;
-      if (h === 0) return `${m}m`;
-      if (m === 0) return `${h}h`;
-      return `${h}h ${m}m`;
-    }
-
-    function formatStopwatch(totalSeconds) {
-      const s = Math.max(0, Math.floor(totalSeconds));
-      const hrs = Math.floor(s / 3600);
-      const mins = Math.floor((s % 3600) / 60);
-      const secs = s % 60;
-      const pad = (n) => String(n).padStart(2, '0');
-      return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
-    }
-
-    function createInitialState() {
-      const today = getTodayISO();
-      const yesterday = getYesterdayISO(today);
-
-      return {
-        selectedDate: today,
-        viewMode: 'Both', // 'Both' | 'Thiyanesh' | 'Meenal'
-        unlockedUser: null, // 'Thiyanesh' | 'Meenal' | null
-        pins: { ...DEFAULT_PINS },
-        pwaBannerDismissed: false,
-        lastAuto940TriggerDate: null,
-        sheetsConfig: {
-          sheetTitle: 'Thiyanesh_Meenal_Daily_Tracker',
-          sheetId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms',
-          webhookUrl: '',
-          syncMode: 'Local + Google Sheets Webhook Ready',
-          lastSyncedAt: 'Today, 09:15 AM',
-        },
-        tasks: [
-          // Yesterday unfinished sample tasks for Carry Over testing
-          {
-            id: 'TSK-Y-01',
-            date: yesterday,
-            person: 'Thiyanesh',
-            title: 'Finalize Vercel deployment environment variables checklist',
-            category: 'Ops',
-            priority: 'High',
-            morningLoggedAt: '08:45 AM',
-            status: 'Partially Done',
-            timeSpentMins: 50,
-            eodDescription: 'Configured Google Service Account keys; still verifying production build logs.',
-            eodUpdatedAt: '09:10 PM',
-          },
-          {
-            id: 'TSK-Y-02',
-            date: yesterday,
-            person: 'Meenal',
-            title: 'Compile weekly client onboarding feedback notes',
-            category: 'Work',
-            priority: 'Medium',
-            morningLoggedAt: '09:05 AM',
-            status: 'Carried Over',
-            timeSpentMins: 35,
-            eodDescription: 'Gathered responses from 6 accounts; remaining 2 notes moved to today.',
-            eodUpdatedAt: '09:20 PM',
-          },
-          // Today's tasks for Thiyanesh
-          {
-            id: 'TSK-T-101',
-            date: today,
-            person: 'Thiyanesh',
-            title: 'Review mobile PWA layout & EOD notification flow',
-            category: 'Work',
-            priority: 'High',
-            morningLoggedAt: '08:30 AM',
-            status: 'Completed',
-            timeSpentMins: 75,
-            eodDescription: 'Tested PIN lock, break stopwatch, and dynamic coaching alerts across mobile & desktop views.',
-            eodUpdatedAt: '11:20 AM',
-          },
-          {
-            id: 'TSK-T-102',
-            date: today,
-            person: 'Thiyanesh',
-            title: 'Audit Google Sheets 3-tab schema & column mapping',
-            category: 'Ops',
-            priority: 'High',
-            morningLoggedAt: '08:40 AM',
-            status: 'Completed',
-            timeSpentMins: 60,
-            eodDescription: 'Verified Daily_Tasks, Daily_Session_Logs, and Analytics_Dashboard field alignment.',
-            eodUpdatedAt: '02:15 PM',
-          },
-          {
-            id: 'TSK-T-103',
-            date: today,
-            person: 'Thiyanesh',
-            title: 'Evening 45-min walk & screen wind-down',
-            category: 'Health',
-            priority: 'Medium',
-            morningLoggedAt: '08:50 AM',
-            status: 'Pending',
-            timeSpentMins: 0,
-            eodDescription: '',
-            eodUpdatedAt: '',
-          },
-          // Today's tasks for Meenal
-          {
-            id: 'TSK-M-201',
-            date: today,
-            person: 'Meenal',
-            title: 'Complete remaining 2 client onboarding feedback summaries',
-            category: 'Work',
-            priority: 'High',
-            morningLoggedAt: '09:00 AM',
-            status: 'Completed',
-            timeSpentMins: 55,
-            eodDescription: 'Summarized both remaining accounts and shared action items with the team.',
-            eodUpdatedAt: '12:40 PM',
-          },
-          {
-            id: 'TSK-M-202',
-            date: today,
-            person: 'Meenal',
-            title: 'Prepare tomorrow morning priority checklist & calendar sync',
-            category: 'Personal',
-            priority: 'Medium',
-            morningLoggedAt: '09:10 AM',
-            status: 'Partially Done',
-            timeSpentMins: 25,
-            eodDescription: 'Drafted top 3 priorities; calendar reminders still need final time slots.',
-            eodUpdatedAt: '04:30 PM',
-          },
-          {
-            id: 'TSK-M-203',
-            date: today,
-            person: 'Meenal',
-            title: 'Hydration & afternoon posture break check-in',
-            category: 'Health',
-            priority: 'Low',
-            morningLoggedAt: '09:15 AM',
-            status: 'Pending',
-            timeSpentMins: 0,
-            eodDescription: '',
-            eodUpdatedAt: '',
-          },
-        ],
-        sessions: {
-          [`${today}__Thiyanesh`]: {
-            date: today,
-            person: 'Thiyanesh',
-            dayStartTime: '08:30 AM',
-            dayEndTime: '',
-            totalBreakMins: 25,
-            breakNotes: 'Morning coffee & stretch break',
-            activeBreakStartMs: null,
-          },
-          [`${today}__Meenal`]: {
-            date: today,
-            person: 'Meenal',
-            dayStartTime: '09:00 AM',
-            dayEndTime: '',
-            totalBreakMins: 30,
-            breakNotes: 'Lunch & tea break',
-            activeBreakStartMs: null,
-          },
-        },
-        notifications: [
-          {
-            id: 'NTF-1001',
-            createdAt: '02:20 PM',
-            date: today,
-            recipient: 'Meenal',
-            sender: 'Thiyanesh',
-            type: 'coaching',
-            title: 'Notification by Thiyanesh',
-            message:
-              "Hey Meenal, quick check-in from Thiyanesh—your onboarding summaries are looking solid, and 'Prepare tomorrow morning priority checklist & calendar sync' is partially done. What held up locking the time slots, and can we block 15 minutes before dinner to wrap it up?",
-            read: false,
-          },
-          {
-            id: 'NTF-1002',
-            createdAt: '09:40 PM',
-            date: today,
-            recipient: 'Thiyanesh',
-            sender: 'Thiyanesh',
-            type: 'reminder_940',
-            title: 'Notification by Thiyanesh · 9:40 PM EOD Check',
-            message:
-              "9:40 PM EOD reminder from Thiyanesh: before wrapping up tonight, please update your remaining task status and log what you got done in the EOD description so our daily tracker stays accurate.",
-            read: false,
-          },
-        ],
-      };
-    }
-
-    // =========================================================================
-    // 2. DYNAMIC "NOTIFICATION BY THIYANESH" GENERATOR
-    // =========================================================================
-    function buildNotificationByThiyanesh({
-      targetPerson,
-      personTasks,
-      session,
-      triggerMode = 'report', // 'report' | 'reminder_940'
-      variationSeed = 0,
-    }) {
-      const total = personTasks.length;
-      const completedTasks = personTasks.filter((t) => t.status === 'Completed');
-      const incompleteTasks = personTasks.filter((t) => t.status !== 'Completed');
-      const missingEodLogs = personTasks.filter(
-        (t) => t.status === 'Pending' || !String(t.eodDescription || '').trim()
-      );
-      const totalFocusMins = personTasks.reduce((acc, t) => acc + (Number(t.timeSpentMins) || 0), 0);
-      const breakMins = Number(session?.totalBreakMins) || 0;
-      const focusFormatted = formatDurationMins(totalFocusMins);
-
-      // 9:40 PM Reminder logic when EOD work descriptions or statuses are still pending/unfilled
-      if (triggerMode === 'reminder_940') {
-        const pendingNames = missingEodLogs
-          .slice(0, 2)
-          .map((t) => `"${t.title}"`)
-          .join(' and ');
-
-        const templates940 = [
-          `It's 9:40 PM! Thiyanesh is asking you to fill in the work you've done before EOD 📝${
-            pendingNames ? ` (${pendingNames} still need updates)` : ''
-          }.`,
-          `9:40 PM check-in: Thiyanesh is asking you to update your task status & log what you finished today before EOD 📝${
-            pendingNames ? ` — check ${pendingNames}` : ''
-          }.`,
-          `Heads-up at 9:40 PM! Thiyanesh wants your EOD work description filled in before wrapping up tonight 📝${
-            pendingNames ? ` for ${pendingNames}` : ''
-          }.`,
-        ];
-
+      if (is940Reminder) {
+        const pendingTitles = incomplete.slice(0, 2).map((t) => `"${t.title}"`).join(', ');
         return {
-          type: 'reminder_940',
-          title: 'Notification by Thiyanesh',
-          message: templates940[variationSeed % templates940.length],
+          type: 'reminder',
+          title: 'Notification by Thiyanesh · 9:40 PM',
+          message: pendingTitles
+            ? `Thiyanesh asking you to fill the work you done before EOD 📝 — check ${pendingTitles}.`
+            : `Thiyanesh asking you to fill the work you done before EOD 📝.`,
         };
       }
 
-      // If no tasks exist yet for the day
       if (total === 0) {
         return {
           type: 'coaching',
           title: 'Notification by Thiyanesh',
-          message: `Hey ${targetPerson}, Thiyanesh checking in—no morning tasks are logged for today yet. Adding 2–3 clear priorities tomorrow morning keeps our tracker sharp!`,
+          message: `No tasks logged for ${person} today yet. Add your top morning priorities to stay on track.`,
         };
       }
 
-      // When ALL tasks for the day are completed -> Warm appreciation from Thiyanesh
-      if (completedTasks.length === total) {
-        const appreciationVariants = [
-          `Thiyanesh appreciates you! You crushed all ${total} tasks today (${focusFormatted} focus, ${breakMins}m break) 🥳`,
-          `Big appreciation from Thiyanesh: you finished 100% of your ${total} tasks today in ${focusFormatted}! Awesome consistency 🥳`,
-          `Thiyanesh appreciates you.. you done all your work today (${total}/${total} completed, ${focusFormatted} logged) 🥳`,
-        ];
-
+      if (done === total) {
         return {
           type: 'appreciation',
           title: 'Notification by Thiyanesh',
-          message: appreciationVariants[variationSeed % appreciationVariants.length],
+          message: `Thiyanesh appreciates you.. you done all your work 🥳 (${done}/${total} tasks in ${formatMins(focusMins)}, ${breakMins}m break).`,
         };
       }
 
-      // Some or all tasks incomplete -> Constructive coaching & specific improvement suggestion
-      const sampleIncomplete = incompleteTasks
-        .slice(0, 2)
-        .map((t) => `"${t.title}" (${t.status})`)
-        .join(' and ');
-
-      const highPriorityLeft = incompleteTasks.filter((t) => t.priority === 'High');
-
-      let improvementAdvice =
-        'try time-blocking your top task first thing tomorrow morning before checking messages.';
-      if (breakMins > 75) {
-        improvementAdvice = `you took ${breakMins}m in breaks today—try a 20m break cap so afternoon focus stays strong.`;
-      } else if (highPriorityLeft.length > 0) {
-        improvementAdvice = `you had ${highPriorityLeft.length} High-priority task(s) left—tackle the hardest High-priority item first tomorrow.`;
-      } else if (incompleteTasks.some((t) => !String(t.eodDescription || '').trim())) {
-        improvementAdvice =
-          'log what blocked these tasks in the EOD box so tomorrow starts with full clarity.';
-      }
-
-      const coachingVariants = [
-        `Thiyanesh is asking why you didn't complete this work 😒 — ${sampleIncomplete} (${completedTasks.length}/${total} done). Tip for tomorrow: ${improvementAdvice}`,
-        `Thiyanesh wants to know why ${sampleIncomplete} wasn't finished today 😒 (${completedTasks.length}/${total} completed). Next step: ${improvementAdvice}`,
-        `Thiyanesh is checking in: why is ${sampleIncomplete} still incomplete 😒? Let's improve tomorrow—${improvementAdvice}`,
-      ];
-
+      const firstMissed = incomplete[0] ? `"${incomplete[0].title}"` : 'your remaining task';
       return {
         type: 'coaching',
         title: 'Notification by Thiyanesh',
-        message: coachingVariants[variationSeed % coachingVariants.length],
+        message: `Thiyanesh asking why you didn't complete this work 😒 — ${firstMissed} (${done}/${total} done). Log your EOD notes and tackle it first tomorrow.`,
       };
     }
 
-    // =========================================================================
-    // 3. NATIVE PHONE / OS PUSH NOTIFICATION DISPATCHER
-    // =========================================================================
-    async function dispatchNativePhoneNotification({ title, body, tag }) {
-      if (typeof window === 'undefined' || !('Notification' in window)) {
-        return { sent: false, reason: 'unsupported' };
+    async function fireNativePhonePush(title, body) {
+      if (typeof window === 'undefined' || !('Notification' in window)) return false;
+      let perm = Notification.permission;
+      if (perm === 'default') {
+        try { perm = await Notification.requestPermission(); } catch { return false; }
       }
+      if (perm !== 'granted') return false;
 
-      let permission = Notification.permission;
-      if (permission === 'default') {
-        try {
-          permission = await Notification.requestPermission();
-        } catch {
-          return { sent: false, reason: 'request_failed' };
-        }
-      }
-
-      if (permission !== 'granted') {
-        return { sent: false, reason: permission };
-      }
-
-      const options = {
+      const opts = {
         body,
-        icon: window.__PULSETRACK_ICON_URL__ || undefined,
-        badge: window.__PULSETRACK_ICON_URL__ || undefined,
-        tag: tag || `pulsetrack-${Date.now()}`,
-        renotify: true,
+        icon: window.__TM_ICON__,
+        badge: window.__TM_ICON__,
+        tag: `tm-${Date.now()}`,
         vibrate: [200, 100, 200],
-        requireInteraction: false,
       };
 
       try {
-        // Prefer Service Worker showNotification() for Android Chrome & installed iOS PWA lock-screen delivery
-        if (navigator.serviceWorker) {
-          const reg =
-            window.__PULSETRACK_SW_REG__ ||
-            (await navigator.serviceWorker.getRegistration().catch(() => null));
-          if (reg && typeof reg.showNotification === 'function') {
-            await reg.showNotification(title, options);
-            return { sent: true, via: 'service-worker' };
-          }
+        if (window.__TM_SW__ && typeof window.__TM_SW__.showNotification === 'function') {
+          await window.__TM_SW__.showNotification(title, opts);
+          return true;
         }
-      } catch (swErr) {
-        console.warn('SW showNotification fallback to window.Notification:', swErr);
-      }
+      } catch (e) {}
 
       try {
-        const notif = new Notification(title, options);
-        notif.onclick = () => {
-          window.focus();
-          notif.close();
-        };
-        return { sent: true, via: 'window-notification' };
-      } catch (err) {
-        return { sent: false, reason: err?.message || 'error' };
+        const n = new Notification(title, opts);
+        n.onclick = () => { window.focus(); n.close(); };
+        return true;
+      } catch (e) {
+        return false;
       }
     }
 
     // =========================================================================
-    // 4. CSV / GOOGLE SHEETS EXPORT & WEBHOOK SYNC HELPER
-    // =========================================================================
-    function csvEscape(val) {
-      const str = String(val ?? '');
-      if (str.includes('"') || str.includes(',') || str.includes('\n')) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    }
-
-    function downloadTasksCSV(tasks, sessions) {
-      const headers = [
-        'Task_ID',
-        'Date',
-        'Person',
-        'Morning_Task',
-        'Category',
-        'Priority',
-        'Morning_Logged_At',
-        'Status',
-        'Time_Spent_Mins',
-        'EOD_Work_Description',
-        'EOD_Updated_At',
-        'Day_Start_Time',
-        'Day_End_Time',
-        'Total_Break_Mins',
-        'Break_Notes',
-      ];
-
-      const rows = tasks.map((t) => {
-        const sess = sessions[`${t.date}__${t.person}`] || {};
-        return [
-          t.id,
-          t.date,
-          t.person,
-          t.title,
-          t.category,
-          t.priority,
-          t.morningLoggedAt,
-          t.status,
-          t.timeSpentMins,
-          t.eodDescription,
-          t.eodUpdatedAt,
-          sess.dayStartTime || '',
-          sess.dayEndTime || '',
-          sess.totalBreakMins ?? 0,
-          sess.breakNotes || '',
-        ]
-          .map(csvEscape)
-          .join(',');
-      });
-
-      const csvContent = [headers.join(','), ...rows].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `PulseTrack_Daily_Logs_${getTodayISO()}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
-
-    // =========================================================================
-    // 4. MAIN APPLICATION COMPONENT
+    // MAIN APP
     // =========================================================================
     function App() {
-      const [state, setState] = useState(() => {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (parsed && Array.isArray(parsed.tasks) && parsed.sessions) {
-              return {
-                ...createInitialState(),
-                ...parsed,
-                pins: { ...DEFAULT_PINS, ...(parsed.pins || {}) },
-                sheetsConfig: { ...createInitialState().sheetsConfig, ...(parsed.sheetsConfig || {}) },
-              };
-            }
-          }
-        } catch (err) {
-          console.error('Failed to read local storage:', err);
-        }
-        return createInitialState();
-      });
-
-      // UI & Modal states
-      const [pinModalTarget, setPinModalTarget] = useState(null); // 'Thiyanesh' | 'Meenal' | null
+      const [activePerson, setActivePerson] = useState('Thiyanesh');
+      const [selectedDate, setSelectedDate] = useState(getTodayISO);
+      const [unlockedUser, setUnlockedUser] = useState(null);
       const [pinInput, setPinInput] = useState('');
       const [pinError, setPinError] = useState('');
-      const [drawerOpen, setDrawerOpen] = useState(false); // Notification Center drawer
-      const [sheetsModalOpen, setSheetsModalOpen] = useState(false);
-      const [eodModalTaskId, setEodModalTaskId] = useState(null); // Dedicated EOD Check-in Modal
-      const [toastBanner, setToastBanner] = useState(null);
-      const [nowTick, setNowTick] = useState(Date.now());
-      const [variationCounter, setVariationCounter] = useState(1);
-      const [notifPermission, setNotifPermission] = useState(() =>
-        typeof window !== 'undefined' && 'Notification' in window
-          ? Notification.permission
-          : 'unsupported'
-      );
-      const [syncStatusMsg, setSyncStatusMsg] = useState('');
 
-      // PIN customization inputs inside Settings/Sheets modal
-      const [pinEditForm, setPinEditForm] = useState(() => ({
-        Thiyanesh: DEFAULT_PINS.Thiyanesh,
-        Meenal: DEFAULT_PINS.Meenal,
-      }));
-
-      // Morning task form states per user
-      const [newTaskForms, setNewTaskForms] = useState({
-        Thiyanesh: { title: '', category: 'Work', priority: 'High' },
-        Meenal: { title: '', category: 'Work', priority: 'High' },
+      const [pins, setPins] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          return { ...DEFAULT_PINS, ...(saved.pins || {}) };
+        } catch {
+          return { ...DEFAULT_PINS };
+        }
       });
 
-      // Persist state to localStorage
+      const [sheetUrl, setSheetUrl] = useState(() => {
+        const fromQuery = readSheetUrlFromQuery();
+        if (fromQuery) return fromQuery;
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          return saved.sheetUrl || '';
+        } catch {
+          return '';
+        }
+      });
+
+      const [tasks, setTasks] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          return Array.isArray(saved.tasks) ? saved.tasks : [];
+        } catch {
+          return [];
+        }
+      });
+
+      const [sessions, setSessions] = useState(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          return saved.sessions && typeof saved.sessions === 'object' ? saved.sessions : {};
+        } catch {
+          return {};
+        }
+      });
+
+      // UI States
+      const [newTitle, setNewTitle] = useState('');
+      const [newPriority, setNewPriority] = useState('High');
+      const [eodTask, setEodTask] = useState(null); // Task object currently open in EOD modal
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [syncState, setSyncState] = useState(sheetUrl ? 'syncing' : 'local'); // 'synced' | 'syncing' | 'local' | 'error'
+      const [lastSyncTime, setLastSyncTime] = useState('');
+      const [testResult, setTestResult] = useState('');
+      const [copiedShare, setCopiedShare] = useState(false);
+      const [nowTick, setNowTick] = useState(Date.now());
+      const [last940Date, setLast940Date] = useState('');
+
+      // Persist local cache whenever tasks, sessions, pins, or sheetUrl change
       useEffect(() => {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          console.error('Failed to persist state:', err);
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ tasks, sessions, pins, sheetUrl })
+          );
+        } catch (e) {}
+      }, [tasks, sessions, pins, sheetUrl]);
+
+      // =======================================================================
+      // TWO-WAY GOOGLE SHEETS LIVE SYNC (READ doGet + WRITE doPost)
+      // =======================================================================
+      const pullFromGoogleSheet = useCallback(async (urlToUse = sheetUrl, silent = false) => {
+        const cleanUrl = (urlToUse || '').trim();
+        if (!cleanUrl) {
+          setSyncState('local');
+          return false;
         }
-      }, [state]);
+        if (!silent) setSyncState('syncing');
 
-      // Live 1-second timer for break stopwatches & 9:40 PM phone notification detection
-      useEffect(() => {
-        const interval = setInterval(() => {
-          const current = new Date();
-          setNowTick(Date.now());
-          if (typeof window !== 'undefined' && 'Notification' in window) {
-            setNotifPermission(Notification.permission);
-          }
+        try {
+          const sep = cleanUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${cleanUrl}${sep}action=read&t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow',
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
 
-          // Check for 9:40 PM (21:40) automatic EOD reminder trigger once per day
-          if (current.getHours() === 21 && current.getMinutes() === 40) {
-            const todayStr = getTodayISO();
-            setState((prev) => {
-              if (prev.lastAuto940TriggerDate === todayStr) return prev;
-              const created = generateNotificationsForTargets(prev, ['Thiyanesh', 'Meenal'], 'reminder_940', 940);
-              if (created.length > 0) {
-                dispatchNativePhoneNotification({
-                  title: created[0].title,
-                  body: created[0].message,
-                  tag: `pulsetrack-940-${todayStr}`,
-                });
-              }
-              return {
-                ...prev,
-                lastAuto940TriggerDate: todayStr,
-                notifications: [...created, ...prev.notifications],
-              };
+          if (data && Array.isArray(data.tasks)) {
+            setTasks((prevLocal) => {
+              // Merge remote sheet rows as source of truth, keeping any brand-new unsynced local rows
+              const remoteMap = new Map();
+              data.tasks.forEach((rt) => {
+                if (rt && rt.taskId) {
+                  remoteMap.set(String(rt.taskId), {
+                    taskId: String(rt.taskId),
+                    date: String(rt.date || getTodayISO()).slice(0, 10),
+                    person: String(rt.person || 'Thiyanesh'),
+                    title: String(rt.title || ''),
+                    priority: String(rt.priority || 'Medium'),
+                    morningLoggedAt: String(rt.morningLoggedAt || ''),
+                    status: String(rt.status || 'Pending'),
+                    timeSpentMins: Number(rt.timeSpentMins) || 0,
+                    eodDescription: String(rt.eodDescription || ''),
+                    eodUpdatedAt: String(rt.eodUpdatedAt || ''),
+                  });
+                }
+              });
+
+              prevLocal.forEach((lt) => {
+                if (lt._pendingPush && !remoteMap.has(lt.taskId)) {
+                  remoteMap.set(lt.taskId, lt);
+                }
+              });
+
+              return Array.from(remoteMap.values());
             });
           }
-        }, 1000);
-        return () => clearInterval(interval);
-      }, []);
 
-      // Helper to push BOTH native phone/OS notification AND in-app visual banner
-      async function deliverPhoneAndInAppNotification(notifObj) {
-        setToastBanner(notifObj);
-        const result = await dispatchNativePhoneNotification({
-          title: notifObj.title || 'Notification by Thiyanesh',
-          body: notifObj.message,
-          tag: notifObj.id,
-        });
-        if (typeof window !== 'undefined' && 'Notification' in window) {
-          setNotifPermission(Notification.permission);
+          if (data && data.sessions && typeof data.sessions === 'object') {
+            setSessions((prev) => ({ ...prev, ...data.sessions }));
+          }
+
+          setSyncState('synced');
+          setLastSyncTime(formatTimeNow());
+          return true;
+        } catch (err) {
+          console.warn('Google Sheet read sync warning:', err);
+          setSyncState('error');
+          return false;
         }
-        return result;
-      }
+      }, [sheetUrl]);
 
-      // Helper to generate notifications for given people on selectedDate
-      function generateNotificationsForTargets(currentState, targets, mode, seedOffset = 0) {
-        const dateKey = currentState.selectedDate;
-        const generated = [];
+      const pushToGoogleSheet = useCallback(async (payloadObj, urlToUse = sheetUrl) => {
+        const cleanUrl = (urlToUse || '').trim();
+        if (!cleanUrl) {
+          setSyncState('local');
+          return false;
+        }
+        setSyncState('syncing');
 
-        targets.forEach((person, idx) => {
-          const personTasks = currentState.tasks.filter(
-            (t) => t.date === dateKey && t.person === person
-          );
-          const session = currentState.sessions[`${dateKey}__${person}`] || {
-            totalBreakMins: 0,
-          };
-
-          const built = buildNotificationByThiyanesh({
-            targetPerson: person,
-            personTasks,
-            session,
-            triggerMode: mode,
-            variationSeed: variationCounter + seedOffset + idx,
+        try {
+          // Use no-cors + text/plain so Chrome/Safari never block Google Apps Script with CORS preflight errors
+          await fetch(cleanUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payloadObj),
           });
 
-          generated.push({
-            id: `NTF-${Date.now()}-${person}-${Math.random().toString(36).slice(2, 6)}`,
-            createdAt: formatClockTime(new Date()),
-            date: dateKey,
-            recipient: person,
-            sender: 'Thiyanesh',
-            type: built.type,
-            title: built.title,
-            message: built.message,
-            read: false,
-          });
-        });
+          setSyncState('synced');
+          setLastSyncTime(formatTimeNow());
 
-        return generated;
-      }
+          // Pull fresh merged rows after Apps Script finishes writing (~1.2s)
+          setTimeout(() => {
+            pullFromGoogleSheet(cleanUrl, true);
+          }, 1200);
+
+          return true;
+        } catch (err) {
+          console.error('Google Sheet write error:', err);
+          setSyncState('error');
+          return false;
+        }
+      }, [sheetUrl, pullFromGoogleSheet]);
+
+      // Initial pull on load & live 15-second background polling across networks
+      useEffect(() => {
+        if (!sheetUrl) {
+          setSyncState('local');
+          return;
+        }
+        pullFromGoogleSheet(sheetUrl, false);
+
+        const pollTimer = setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            pullFromGoogleSheet(sheetUrl, true);
+          }
+        }, 15000);
+
+        const onFocus = () => pullFromGoogleSheet(sheetUrl, true);
+        window.addEventListener('focus', onFocus);
+
+        return () => {
+          clearInterval(pollTimer);
+          window.removeEventListener('focus', onFocus);
+        };
+      }, [sheetUrl, pullFromGoogleSheet]);
+
+      // Live break stopwatch & 9:40 PM automatic reminder check
+      useEffect(() => {
+        const timer = setInterval(() => {
+          const now = new Date();
+          setNowTick(Date.now());
+
+          if (now.getHours() === 21 && now.getMinutes() === 40) {
+            const today = getTodayISO();
+            if (last940Date !== today) {
+              setLast940Date(today);
+              const myTasks = tasks.filter((t) => t.date === today && t.person === activePerson);
+              const sess = sessions[`${today}__${activePerson}`] || { totalBreakMins: 0 };
+              const note = buildNotificationByThiyanesh(activePerson, myTasks, sess.totalBreakMins, true);
+              setToast(note);
+              fireNativePhonePush(note.title, note.message);
+            }
+          }
+        }, 1000);
+        return () => clearInterval(timer);
+      }, [activePerson, tasks, sessions, last940Date]);
 
       // =======================================================================
-      // 5. AUTH / PIN LOCK HANDLERS
+      // PIN & EDIT PERMISSION HANDLERS
       // =======================================================================
-      function openPinModal(person) {
-        setPinModalTarget(person);
+      const isUnlocked = unlockedUser === activePerson;
+
+      function handleSwitchPerson(person) {
+        setActivePerson(person);
         setPinInput('');
         setPinError('');
+        if (sheetUrl) pullFromGoogleSheet(sheetUrl, true);
       }
 
-      function handlePinSubmit(e) {
+      function handleUnlockSubmit(e) {
         e.preventDefault();
-        if (!pinModalTarget) return;
-        const expectedPin = state.pins[pinModalTarget] || DEFAULT_PINS[pinModalTarget];
-        if (pinInput.trim() === expectedPin) {
-          setState((prev) => ({
-            ...prev,
-            unlockedUser: pinModalTarget,
-            viewMode: pinModalTarget,
-          }));
-          setPinModalTarget(null);
+        const expected = pins[activePerson] || DEFAULT_PINS[activePerson];
+        if (pinInput.trim() === expected) {
+          setUnlockedUser(activePerson);
           setPinInput('');
           setPinError('');
         } else {
-          setPinError(`Incorrect 4-digit PIN for ${pinModalTarget}. (Default: ${expectedPin})`);
+          setPinError(`Wrong PIN for ${activePerson}`);
         }
       }
 
-      function handleLockProfile() {
-        setState((prev) => ({
-          ...prev,
-          unlockedUser: null,
-        }));
-      }
-
       // =======================================================================
-      // 6. TASK & CARRYOVER HANDLERS
+      // TASK CRUD (MORNING ADD + EOD UPDATE)
       // =======================================================================
-      function canEditPerson(person) {
-        return state.unlockedUser === person;
-      }
-
-      function handleAddMorningTask(person, e) {
+      function handleAddMorningTask(e) {
         e.preventDefault();
-        if (!canEditPerson(person)) {
-          openPinModal(person);
-          return;
-        }
-        const form = newTaskForms[person];
-        const trimmed = form.title.trim();
-        if (!trimmed) return;
+        if (!isUnlocked) return;
+        const cleanTitle = newTitle.trim();
+        if (!cleanTitle) return;
 
-        const newTask = {
-          id: `TSK-${person[0]}-${Date.now().toString().slice(-5)}`,
-          date: state.selectedDate,
-          person,
-          title: trimmed,
-          category: form.category,
-          priority: form.priority,
-          morningLoggedAt: formatClockTime(new Date()),
+        const created = {
+          taskId: `TM-${activePerson[0]}-${Date.now()}`,
+          date: selectedDate,
+          person: activePerson,
+          title: cleanTitle,
+          priority: newPriority,
+          morningLoggedAt: formatTimeNow(),
           status: 'Pending',
           timeSpentMins: 0,
           eodDescription: '',
           eodUpdatedAt: '',
+          _pendingPush: true,
         };
 
-        setState((prev) => ({
-          ...prev,
-          tasks: [newTask, ...prev.tasks],
-        }));
-
-        setNewTaskForms((prev) => ({
-          ...prev,
-          [person]: { ...prev[person], title: '' },
-        }));
+        setTasks((prev) => [created, ...prev]);
+        setNewTitle('');
+        pushToGoogleSheet({ type: 'task_upsert', payload: created });
       }
 
-      function handleCarryOverUnfinished(person) {
-        if (!canEditPerson(person)) {
-          openPinModal(person);
-          return;
-        }
-
-        const prevDay = getYesterdayISO(state.selectedDate);
-        const candidates = state.tasks.filter(
-          (t) =>
-            t.person === person &&
-            t.date === prevDay &&
-            t.status !== 'Completed'
-        );
-
-        if (candidates.length === 0) {
-          const infoNote = {
-            id: `NTF-${Date.now()}`,
-            createdAt: formatClockTime(new Date()),
-            date: state.selectedDate,
-            recipient: person,
-            sender: 'Thiyanesh',
-            type: 'appreciation',
-            title: 'Notification by Thiyanesh',
-            message: `Thiyanesh notes there were no unfinished carryover tasks from ${prevDay} for ${person}—clean slate!`,
-            read: false,
-          };
-          setState((prev) => ({
-            ...prev,
-            notifications: [infoNote, ...prev.notifications],
-          }));
-          deliverPhoneAndInAppNotification(infoNote);
-          return;
-        }
-
-        const existingTitles = new Set(
-          state.tasks
-            .filter((t) => t.date === state.selectedDate && t.person === person)
-            .map((t) => t.title.toLowerCase())
-        );
-
-        const carriedTasks = candidates
-          .filter((c) => !existingTitles.has(c.title.toLowerCase()))
-          .map((c, idx) => ({
-            id: `TSK-${person[0]}-CO-${Date.now().toString().slice(-4)}${idx}`,
-            date: state.selectedDate,
-            person,
-            title: c.title,
-            category: c.category,
-            priority: c.priority === 'Low' ? 'Medium' : c.priority,
-            morningLoggedAt: formatClockTime(new Date()),
-            status: 'Pending',
-            timeSpentMins: 0,
-            eodDescription: '',
-            eodUpdatedAt: '',
-          }));
-
-        if (carriedTasks.length === 0) return;
-
-        setState((prev) => ({
-          ...prev,
-          tasks: [...carriedTasks, ...prev.tasks],
-        }));
+      function handleQuickToggleComplete(task) {
+        if (!isUnlocked) return;
+        const nextStatus = task.status === 'Completed' ? 'Pending' : 'Completed';
+        const updated = {
+          ...task,
+          status: nextStatus,
+          eodUpdatedAt: formatTimeNow(),
+          _pendingPush: true,
+        };
+        setTasks((prev) => prev.map((t) => (t.taskId === task.taskId ? updated : t)));
+        pushToGoogleSheet({ type: 'task_upsert', payload: updated });
       }
 
-      function handleUpdateTask(taskId, patch) {
-        const targetTask = state.tasks.find((t) => t.id === taskId);
-        if (!targetTask) return;
-        if (!canEditPerson(targetTask.person)) {
-          openPinModal(targetTask.person);
-          return;
-        }
-
-        setState((prev) => ({
-          ...prev,
-          tasks: prev.tasks.map((t) =>
-            t.id === taskId
-              ? {
-                  ...t,
-                  ...patch,
-                  eodUpdatedAt: formatClockTime(new Date()),
-                }
-              : t
-          ),
-        }));
+      function handleSaveEodModal(e) {
+        e.preventDefault();
+        if (!eodTask || !isUnlocked) return;
+        const updated = {
+          ...eodTask,
+          timeSpentMins: Math.max(0, Number(eodTask.timeSpentMins) || 0),
+          eodUpdatedAt: formatTimeNow(),
+          _pendingPush: true,
+        };
+        setTasks((prev) => prev.map((t) => (t.taskId === updated.taskId ? updated : t)));
+        setEodTask(null);
+        pushToGoogleSheet({ type: 'task_upsert', payload: updated });
       }
 
       function handleDeleteTask(taskId) {
-        const targetTask = state.tasks.find((t) => t.id === taskId);
-        if (!targetTask) return;
-        if (!canEditPerson(targetTask.person)) {
-          openPinModal(targetTask.person);
-          return;
-        }
-        setState((prev) => ({
-          ...prev,
-          tasks: prev.tasks.filter((t) => t.id !== taskId),
-        }));
+        if (!isUnlocked) return;
+        setTasks((prev) => prev.filter((t) => t.taskId !== taskId));
+        pushToGoogleSheet({ type: 'task_delete', payload: { taskId } });
       }
 
       // =======================================================================
-      // 7. SESSION & BREAK TIMER HANDLERS
+      // BREAK TIMER & FINISH DAY NOTIFICATION
       // =======================================================================
-      function getSessionFor(dateStr, person) {
-        const key = `${dateStr}__${person}`;
-        return (
-          state.sessions[key] || {
-            date: dateStr,
-            person,
-            dayStartTime: formatClockTime(new Date()),
-            dayEndTime: '',
-            totalBreakMins: 0,
-            breakNotes: '',
-            activeBreakStartMs: null,
-          }
-        );
-      }
+      const sessionKey = `${selectedDate}__${activePerson}`;
+      const currentSession = sessions[sessionKey] || {
+        date: selectedDate,
+        person: activePerson,
+        totalBreakMins: 0,
+        activeBreakStartMs: null,
+      };
 
-      function updateSessionFor(dateStr, person, updater) {
-        const key = `${dateStr}__${person}`;
-        setState((prev) => {
-          const current = prev.sessions[key] || {
-            date: dateStr,
-            person,
-            dayStartTime: '09:00 AM',
-            dayEndTime: '',
-            totalBreakMins: 0,
-            breakNotes: '',
-            activeBreakStartMs: null,
-          };
-          const nextVal = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
-          return {
-            ...prev,
-            sessions: {
-              ...prev.sessions,
-              [key]: nextVal,
-            },
-          };
-        });
-      }
+      const liveBreakExtraMins = currentSession.activeBreakStartMs
+        ? Math.floor(Math.max(0, nowTick - currentSession.activeBreakStartMs) / 60000)
+        : 0;
+      const totalBreakDisplay = (Number(currentSession.totalBreakMins) || 0) + liveBreakExtraMins;
 
-      function handleToggleBreak(person) {
-        if (!canEditPerson(person)) {
-          openPinModal(person);
-          return;
-        }
-        const sess = getSessionFor(state.selectedDate, person);
-        if (sess.activeBreakStartMs) {
-          // Stop break and add elapsed minutes (minimum 1 min if < 60s)
-          const elapsedSecs = Math.max(1, Math.floor((Date.now() - sess.activeBreakStartMs) / 1000));
-          const addedMins = Math.max(1, Math.round(elapsedSecs / 60));
-          updateSessionFor(state.selectedDate, person, {
+      function handleToggleBreak() {
+        if (!isUnlocked) return;
+        if (currentSession.activeBreakStartMs) {
+          const elapsedMins = Math.max(
+            1,
+            Math.round((Date.now() - currentSession.activeBreakStartMs) / 60000)
+          );
+          const nextSess = {
+            ...currentSession,
             activeBreakStartMs: null,
-            totalBreakMins: (Number(sess.totalBreakMins) || 0) + addedMins,
-          });
+            totalBreakMins: (Number(currentSession.totalBreakMins) || 0) + elapsedMins,
+          };
+          setSessions((prev) => ({ ...prev, [sessionKey]: nextSess }));
         } else {
-          // Start break stopwatch
-          updateSessionFor(state.selectedDate, person, {
+          const nextSess = {
+            ...currentSession,
             activeBreakStartMs: Date.now(),
-          });
-        }
-      }
-
-      function handleAddBreakPreset(person, mins) {
-        if (!canEditPerson(person)) {
-          openPinModal(person);
-          return;
-        }
-        const sess = getSessionFor(state.selectedDate, person);
-        updateSessionFor(state.selectedDate, person, {
-          totalBreakMins: Math.max(0, (Number(sess.totalBreakMins) || 0) + mins),
-        });
-      }
-
-      function handleMarkDayEnd(person) {
-        if (!canEditPerson(person)) {
-          openPinModal(person);
-          return;
-        }
-        updateSessionFor(state.selectedDate, person, {
-          dayEndTime: formatClockTime(new Date()),
-          activeBreakStartMs: null,
-        });
-      }
-
-      // =======================================================================
-      // 8. NOTIFICATION ENGINE TRIGGERS
-      // =======================================================================
-      async function handleTriggerNotifications(mode) {
-        const targets =
-          state.viewMode === 'Both'
-            ? ['Thiyanesh', 'Meenal']
-            : [state.viewMode];
-
-        const created = generateNotificationsForTargets(
-          state,
-          targets,
-          mode,
-          variationCounter
-        );
-
-        setVariationCounter((c) => c + 1);
-        setState((prev) => ({
-          ...prev,
-          notifications: [...created, ...prev.notifications],
-        }));
-
-        for (let i = 0; i < created.length; i++) {
-          await deliverPhoneAndInAppNotification(created[i]);
-        }
-      }
-
-      async function handleEnableBrowserNotifications() {
-        if (typeof window === 'undefined' || !('Notification' in window)) {
-          setNotifPermission('unsupported');
-          setToastBanner({
-            id: `SYS-${Date.now()}`,
-            title: 'Notification by Thiyanesh · Phone Alerts',
-            message: 'This browser does not support Web Push directly. Install via Chrome/Safari on your phone for native status-bar alerts.',
-            type: 'coaching',
-          });
-          return;
-        }
-
-        try {
-          const perm = await Notification.requestPermission();
-          setNotifPermission(perm);
-
-          if (perm === 'granted') {
-            const welcomeNote = {
-              id: `NTF-WELCOME-${Date.now()}`,
-              createdAt: formatClockTime(new Date()),
-              date: state.selectedDate,
-              recipient: state.unlockedUser || 'Thiyanesh & Meenal',
-              sender: 'Thiyanesh',
-              type: 'appreciation',
-              title: 'Notification by Thiyanesh',
-              message: 'Phone notifications are now ON! You will receive lock-screen & status-bar alerts from Thiyanesh at 9:40 PM and on EOD completion 🥳',
-              read: false,
-            };
-            setState((prev) => ({
-              ...prev,
-              notifications: [welcomeNote, ...prev.notifications],
-            }));
-            await deliverPhoneAndInAppNotification(welcomeNote);
-          } else {
-            setToastBanner({
-              id: `SYS-${Date.now()}`,
-              title: 'Notification by Thiyanesh · Permission Blocked',
-              message: `Browser notification permission is "${perm}". Tap the lock icon in your phone browser's address bar and set Notifications to "Allow".`,
-              type: 'coaching',
-            });
-          }
-        } catch {
-          setToastBanner({
-            id: `SYS-${Date.now()}`,
-            title: 'Notification by Thiyanesh · Alert Settings',
-            message: 'In-app Notification Center & 9:40 PM reminder engine are active.',
-            type: 'coaching',
-          });
-        }
-      }
-
-      async function handleSendTestPhoneNotification() {
-        const testNote = {
-          id: `NTF-TEST-${Date.now()}`,
-          createdAt: formatClockTime(new Date()),
-          date: state.selectedDate,
-          recipient: state.unlockedUser || 'Meenal',
-          sender: 'Thiyanesh',
-          type: 'appreciation',
-          title: 'Notification by Thiyanesh',
-          message: 'Test phone alert: Thiyanesh appreciates you.. you done all your work 🥳 (Tap to open PulseTrack)',
-          read: false,
-        };
-        setState((prev) => ({
-          ...prev,
-          notifications: [testNote, ...prev.notifications],
-        }));
-        const res = await deliverPhoneAndInAppNotification(testNote);
-        if (!res.sent) {
-          setToastBanner({
-            ...testNote,
-            message: `In-app banner shown! To see this on your phone's lock screen (${res.reason}), tap "Enable Phone Alerts" and allow browser notifications.`,
-          });
-        }
-      }
-
-      async function handleSyncToGoogleSheetsWebhook() {
-        const url = (state.sheetsConfig.webhookUrl || '').trim();
-        if (!url) {
-          setSyncStatusMsg('No webhook URL set yet — downloading Google Sheets CSV backup instead.');
-          downloadTasksCSV(state.tasks, state.sessions);
-          return;
-        }
-        setSyncStatusMsg('Syncing logs to Google Sheets...');
-        try {
-          await fetch(url, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              sheetTitle: state.sheetsConfig.sheetTitle,
-              syncedAt: new Date().toISOString(),
-              tasks: state.tasks,
-              sessions: state.sessions,
-            }),
-          });
-          const stamp = `Today, ${formatClockTime(new Date())}`;
-          setState((prev) => ({
-            ...prev,
-            sheetsConfig: { ...prev.sheetsConfig, lastSyncedAt: stamp },
-          }));
-          setSyncStatusMsg(`Synced successfully to Google Sheets (${stamp})!`);
-        } catch (err) {
-          setSyncStatusMsg(`Sync error: ${err?.message || 'Check webhook URL'}`);
-        }
-      }
-
-      function handleMarkAllRead() {
-        setState((prev) => ({
-          ...prev,
-          notifications: prev.notifications.map((n) => ({ ...n, read: true })),
-        }));
-      }
-
-      // =======================================================================
-      // 9. DERIVED ANALYTICS FOR THIYANESH & MEENAL
-      // =======================================================================
-      const unreadCount = useMemo(
-        () => state.notifications.filter((n) => !n.read).length,
-        [state.notifications]
-      );
-
-      const peopleSummary = useMemo(() => {
-        return ['Thiyanesh', 'Meenal'].map((person) => {
-          const dayTasks = state.tasks.filter(
-            (t) => t.date === state.selectedDate && t.person === person
-          );
-          const completed = dayTasks.filter((t) => t.status === 'Completed').length;
-          const total = dayTasks.length;
-          const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-          const focusMins = dayTasks.reduce(
-            (sum, t) => sum + (Number(t.timeSpentMins) || 0),
-            0
-          );
-          const sess = getSessionFor(state.selectedDate, person);
-          const liveBreakSecs = sess.activeBreakStartMs
-            ? Math.max(0, Math.floor((nowTick - sess.activeBreakStartMs) / 1000))
-            : 0;
-
-          return {
-            person,
-            tasks: dayTasks,
-            completed,
-            total,
-            pct,
-            focusMins,
-            session: sess,
-            liveBreakSecs,
           };
+          setSessions((prev) => ({ ...prev, [sessionKey]: nextSess }));
+        }
+      }
+
+      const visibleTasks = useMemo(() => {
+        return tasks.filter((t) => t.date === selectedDate && t.person === activePerson);
+      }, [tasks, selectedDate, activePerson]);
+
+      const completedCount = visibleTasks.filter((t) => t.status === 'Completed').length;
+      const totalFocusMins = visibleTasks.reduce((s, t) => s + (Number(t.timeSpentMins) || 0), 0);
+
+      async function handleFinishDayAndNotify() {
+        const note = buildNotificationByThiyanesh(
+          activePerson,
+          visibleTasks,
+          totalBreakDisplay,
+          false
+        );
+        setToast(note);
+        await fireNativePhonePush(note.title, note.message);
+
+        const rate = visibleTasks.length > 0 ? Math.round((completedCount / visibleTasks.length) * 100) : 0;
+        pushToGoogleSheet({
+          type: 'session_log',
+          payload: {
+            date: selectedDate,
+            person: activePerson,
+            totalBreakMins: totalBreakDisplay,
+            completionRate: `${rate}%`,
+            coachMessage: note.message,
+          },
         });
-      }, [state.tasks, state.selectedDate, state.sessions, nowTick]);
+      }
 
-      const visiblePeople = useMemo(() => {
-        if (state.viewMode === 'Both') return peopleSummary;
-        return peopleSummary.filter((p) => p.person === state.viewMode);
-      }, [peopleSummary, state.viewMode]);
+      async function handleTestConnection() {
+        const cleanUrl = sheetUrl.trim();
+        if (!cleanUrl) {
+          setTestResult('Paste your Google Apps Script Web App URL first.');
+          return;
+        }
+        setTestResult('Testing connection to Google Sheets...');
+        const ok = await pullFromGoogleSheet(cleanUrl, false);
+        if (ok) {
+          setTestResult('Connected! Two-way sync with Google Sheets is active.');
+        } else {
+          setTestResult(
+            'Could not read JSON from URL. Make sure Apps Script has doGet(e) deployed with "Who has access: Anyone".'
+          );
+        }
+      }
+
+      function handleCopyShareableLink() {
+        if (!sheetUrl.trim()) return;
+        const base = window.location.origin + window.location.pathname;
+        const shareUrl = `${base}?sheet=${encodeURIComponent(sheetUrl.trim())}`;
+        navigator.clipboard?.writeText(shareUrl).catch(() => {});
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 2500);
+      }
 
       // =======================================================================
-      // 10. RENDER
+      // RENDER (CLEAN, MINIMALIST SINGLE-COLUMN WORKSPACE)
       // =======================================================================
+      const syncBadge = {
+        synced: { dot: 'bg-emerald-500', text: lastSyncTime ? `Synced ${lastSyncTime}` : 'Synced' },
+        syncing: { dot: 'bg-amber-400 animate-pulse', text: 'Syncing...' },
+        error: { dot: 'bg-rose-500', text: 'Sync Check' },
+        local: { dot: 'bg-slate-400', text: 'Local Only' },
+      }[syncState];
+
       return (
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
-          {/* TOP HEADER */}
-          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-              {/* Brand */}
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-                  <svg className="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
+          {/* CLEAN TOP BAR */}
+          <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200/80">
+            <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs">
+                  TM
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-                      TM Tracker
-                    </h1>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                      PWA Ready
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Thiyanesh &amp; Meenal Daily Task &amp; EOD Tracker
-                  </p>
-                </div>
+                <span className="font-bold text-slate-900 tracking-tight text-base">
+                  TM Tracker
+                </span>
+                <button
+                  type="button"
+                  onClick={() => sheetUrl && pullFromGoogleSheet(sheetUrl, false)}
+                  title="Click to refresh from Google Sheets"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200/70 text-[11px] font-medium text-slate-600 transition"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${syncBadge.dot}`} />
+                  <span>{syncBadge.text}</span>
+                </button>
               </div>
 
-              {/* Date + View Switcher + Actions */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                {/* Date Picker */}
-                <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm">
-                  <span className="text-slate-500 font-medium">Date:</span>
-                  <input
-                    type="date"
-                    value={state.selectedDate}
-                    onChange={(e) =>
-                      setState((prev) => ({
-                        ...prev,
-                        selectedDate: e.target.value || getTodayISO(),
-                      }))
-                    }
-                    className="bg-transparent font-semibold text-slate-800 focus:outline-none"
-                  />
-                </div>
-
-                {/* View Mode Segmented Control */}
-                <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
-                  {['Both', 'Thiyanesh', 'Meenal'].map((mode) => {
-                    const active = state.viewMode === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => setState((prev) => ({ ...prev, viewMode: mode }))}
-                        className={`px-2.5 py-1 rounded-md transition ${
-                          active
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {mode}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Lock / Unlock PIN Status */}
-                {state.unlockedUser ? (
-                  <button
-                    type="button"
-                    onClick={handleLockProfile}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
-                    title="Click to lock profile PIN"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
-                    </svg>
-                    {state.unlockedUser} Unlocked · Lock
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openPinModal(state.viewMode === 'Meenal' ? 'Meenal' : 'Thiyanesh')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition"
-                  >
-                    <svg className="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
-                    Unlock PIN
-                  </button>
-                )}
-
-                {/* Google Sheets Sync Modal Button */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value || getTodayISO())}
+                  className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                />
                 <button
                   type="button"
                   onClick={() => {
-                    setPinEditForm({ ...state.pins });
-                    setSyncStatusMsg('');
-                    setSheetsModalOpen(true);
+                    setTestResult('');
+                    setSettingsOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition"
+                  aria-label="Settings"
+                  className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
                 >
-                  <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                  <span className="hidden sm:inline">Sheets &amp; Settings</span>
-                </button>
-
-                {/* Phone Notification Permission Pill */}
-                <button
-                  type="button"
-                  onClick={handleEnableBrowserNotifications}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                    notifPermission === 'granted'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                      : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                  }`}
-                  title="Enable native phone lock-screen & status-bar push notifications"
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      notifPermission === 'granted' ? 'bg-emerald-500' : 'bg-amber-500 animate-ping'
-                    }`}
-                  />
-                  <span className="hidden md:inline">
-                    {notifPermission === 'granted' ? 'Phone Alerts ON' : 'Enable Phone Alerts'}
-                  </span>
-                  <span className="md:hidden">
-                    {notifPermission === 'granted' ? 'Alerts ON' : 'Enable Alerts'}
-                  </span>
-                </button>
-
-                {/* Notification Center Button */}
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(true)}
-                  className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                  </svg>
-                  <span className="hidden md:inline">By Thiyanesh</span>
-                  {unreadCount > 0 && (
-                    <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full bg-rose-500 text-white">
-                      {unreadCount}
-                    </span>
-                  )}
                 </button>
               </div>
             </div>
           </header>
 
-          {/* LIVE TOAST BANNER FOR "NOTIFICATION BY THIYANESH" */}
-          {toastBanner && (
-            <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 animate-fade-slide-up">
-              <div className="rounded-xl bg-slate-900 text-white p-4 shadow-lg border border-slate-700 flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center shrink-0 text-indigo-300 font-bold text-xs">
-                    T
+          {/* TOAST NOTIFICATION BY THIYANESH */}
+          {toast && (
+            <div className="max-w-2xl w-full mx-auto px-4 pt-4 animate-slide-up">
+              <div className="rounded-xl bg-slate-900 text-white px-4 py-3.5 shadow-md flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                    {toast.title}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                        {toastBanner.title}
-                      </span>
-                      <span className="text-[11px] text-slate-400">Just now</span>
-                    </div>
-                    <p className="text-sm text-slate-100 mt-1 leading-relaxed">
-                      {toastBanner.message}
-                    </p>
-                  </div>
+                  <p className="text-sm text-slate-100 mt-0.5 leading-snug">{toast.message}</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setToastBanner(null)}
-                  className="text-slate-400 hover:text-white p-1 rounded-lg transition shrink-0"
-                  aria-label="Dismiss notification"
+                  onClick={() => setToast(null)}
+                  className="text-slate-400 hover:text-white text-xs font-semibold px-1.5 py-0.5"
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  ✕
                 </button>
               </div>
             </div>
           )}
 
-          {/* PWA INSTALL & PHONE PUSH NOTIFICATION BANNER */}
-          {!state.pwaBannerDismissed && (
-            <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3">
-              <div className="rounded-xl bg-indigo-50/90 border border-indigo-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
-                <div className="flex items-start sm:items-center gap-2.5 text-indigo-950">
-                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold shrink-0">
-                    📱
-                  </span>
-                  <p>
-                    <strong className="font-semibold">Native Phone Notifications &amp; App Install:</strong> Tap <em>&ldquo;Enable Phone Alerts&rdquo;</em> to receive <strong>Notification by Thiyanesh</strong> on your phone&apos;s notification bar &amp; lock screen, and use <em>&ldquo;Add to Home Screen&rdquo;</em> on Android/iOS.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleEnableBrowserNotifications}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold text-xs hover:bg-indigo-700 transition"
-                  >
-                    {notifPermission === 'granted' ? 'Phone Alerts Enabled ✓' : 'Enable Phone Alerts'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSendTestPhoneNotification}
-                    className="px-3 py-1.5 rounded-lg bg-white text-indigo-800 border border-indigo-300 font-semibold text-xs hover:bg-indigo-100 transition"
-                  >
-                    Test Phone Push
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setState((prev) => ({ ...prev, pwaBannerDismissed: true }))}
-                    className="px-2.5 py-1.5 rounded-lg text-indigo-700 hover:bg-indigo-100 text-xs font-medium transition"
-                  >
-                    Hide
-                  </button>
-                </div>
+          {/* MAIN MINIMALIST CONTAINER */}
+          <main className="max-w-2xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
+            {/* 2-PERSON SEGMENTED SWITCHER & COMPACT SUMMARY */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex p-1 rounded-xl bg-slate-200/70">
+                {['Thiyanesh', 'Meenal'].map((person) => {
+                  const active = activePerson === person;
+                  return (
+                    <button
+                      key={person}
+                      type="button"
+                      onClick={() => handleSwitchPerson(person)}
+                      className={`px-5 py-1.5 rounded-lg text-sm font-semibold transition ${
+                        active
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {person}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
+                <span>
+                  <strong className="text-slate-900">{completedCount}/{visibleTasks.length}</strong> done
+                </span>
+                <span>·</span>
+                <span>
+                  <strong className="text-slate-900">{formatMins(totalFocusMins)}</strong> focus
+                </span>
+                {isUnlocked && (
+                  <>
+                    <span>·</span>
+                    <button
+                      type="button"
+                      onClick={() => setUnlockedUser(null)}
+                      className="text-slate-500 hover:text-slate-900 underline underline-offset-2"
+                    >
+                      Lock
+                    </button>
+                  </>
+                )}
               </div>
             </div>
-          )}
 
-          {/* NOTIFICATION & EOD AUTOMATION CONTROL BAR */}
-          <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Notification by Thiyanesh &amp; 9:40 PM Phone EOD Engine
-                  </h2>
-                  <span
-                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                      notifPermission === 'granted'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    Phone Push: {notifPermission === 'granted' ? 'Active' : notifPermission}
-                  </span>
+            {/* INLINE PIN UNLOCK PROMPT (ONLY SHOWN WHEN LOCKED) */}
+            {!isUnlocked ? (
+              <form
+                onSubmit={handleUnlockSubmit}
+                className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
+              >
+                <div className="text-xs text-slate-600">
+                  Viewing <strong className="text-slate-900">{activePerson}</strong> (read-only). Enter 4-digit PIN to add or update tasks:
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Sends native phone notifications at <strong>9:40 PM (21:40)</strong> to fill EOD logs, celebrates 100% completion 🥳, or asks why tasks were left incomplete 😒.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleTriggerNotifications('report')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition shadow-xs"
-                >
-                  <span>Push EOD Report to Phone</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTriggerNotifications('reminder_940')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                >
-                  <span>Test 9:40 PM Phone Alert</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
-                >
-                  <span>Open Feed ({state.notifications.length})</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* MAIN TWO-PERSON DASHBOARD */}
-          <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
-            <div
-              className={`grid gap-6 ${
-                state.viewMode === 'Both' ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1 max-w-4xl mx-auto'
-              }`}
-            >
-              {visiblePeople.map((profile) => {
-                const { person, tasks, completed, total, pct, focusMins, session, liveBreakSecs } = profile;
-                const isUnlocked = state.unlockedUser === person;
-                const form = newTaskForms[person];
-                const isOnBreak = Boolean(session.activeBreakStartMs);
-                const totalBreakDisplayMins =
-                  (Number(session.totalBreakMins) || 0) + Math.floor(liveBreakSecs / 60);
-
-                return (
-                  <div
-                    key={person}
-                    className="bg-white rounded-2xl border border-slate-200 shadow-soft overflow-hidden flex flex-col"
-                  >
-                    {/* PERSON HEADER & PROGRESS SUMMARY */}
-                    <div className="p-5 bg-gradient-to-r from-slate-900 to-slate-800 text-white">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold text-base shadow-inner ${
-                              person === 'Thiyanesh'
-                                ? 'bg-indigo-500 text-white'
-                                : 'bg-rose-500 text-white'
-                            }`}
-                          >
-                            {person[0]}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="text-lg font-bold tracking-tight">{person}</h3>
-                              {isUnlocked ? (
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                                  Editing Unlocked
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => openPinModal(person)}
-                                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 border border-white/15 transition"
-                                >
-                                  PIN Locked · Tap to Unlock
-                                </button>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-300 mt-0.5">
-                              Day Start: <strong>{session.dayStartTime || '—'}</strong>
-                              {session.dayEndTime ? ` · Day End: ${session.dayEndTime}` : ''}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="text-right">
-                          <div className="text-2xl font-extrabold">{pct}%</div>
-                          <div className="text-[11px] text-slate-300">
-                            {completed}/{total} Tasks Done
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="mt-4 w-full h-2 bg-white/15 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full transition-all duration-300 ${
-                            pct === 100 && total > 0 ? 'bg-emerald-400' : 'bg-indigo-400'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-
-                      {/* Quick Metrics Row */}
-                      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                        <div className="rounded-xl bg-white/10 px-2.5 py-2">
-                          <div className="text-[11px] text-slate-300">Focus Time</div>
-                          <div className="text-sm font-bold text-white mt-0.5">
-                            {formatDurationMins(focusMins)}
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-white/10 px-2.5 py-2">
-                          <div className="text-[11px] text-slate-300">Break Time</div>
-                          <div className="text-sm font-bold text-amber-300 mt-0.5">
-                            {formatDurationMins(totalBreakDisplayMins)}
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-white/10 px-2.5 py-2">
-                          <div className="text-[11px] text-slate-300">Remaining</div>
-                          <div className="text-sm font-bold text-rose-300 mt-0.5">
-                            {Math.max(0, total - completed)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* BREAK TIMER & SHIFT TRACKER BAR */}
-                    <div className="px-5 py-3.5 bg-amber-50/60 border-b border-amber-200/70 flex flex-col gap-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-amber-950 uppercase tracking-wide">
-                            Break &amp; Shift Log
-                          </span>
-                          {isOnBreak && (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-white">
-                              Break Running: {formatStopwatch(liveBreakSecs)}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBreak(person)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                              isOnBreak
-                                ? 'bg-rose-600 text-white hover:bg-rose-700'
-                                : 'bg-amber-600 text-white hover:bg-amber-700'
-                            }`}
-                          >
-                            {isOnBreak ? 'End Break' : 'Start Break'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAddBreakPreset(person, 15)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                          >
-                            +15m
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAddBreakPreset(person, 30)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                          >
-                            +30m
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMarkDayEnd(person)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 transition"
-                          >
-                            End Day
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                        <label className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-amber-200">
-                          <span className="text-slate-600">Break Mins:</span>
-                          <input
-                            type="number"
-                            min="0"
-                            max="600"
-                            value={session.totalBreakMins ?? 0}
-                            onChange={(e) => {
-                              if (!canEditPerson(person)) {
-                                openPinModal(person);
-                                return;
-                              }
-                              updateSessionFor(state.selectedDate, person, {
-                                totalBreakMins: Math.max(0, Number(e.target.value) || 0),
-                              });
-                            }}
-                            className="w-16 text-right font-bold text-slate-900 focus:outline-none"
-                          />
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Break note (e.g. lunch, walk)..."
-                          value={session.breakNotes || ''}
-                          onChange={(e) => {
-                            if (!canEditPerson(person)) {
-                              openPinModal(person);
-                              return;
-                            }
-                            updateSessionFor(state.selectedDate, person, {
-                              breakNotes: e.target.value,
-                            });
-                          }}
-                          className="sm:col-span-2 bg-white px-3 py-1.5 rounded-lg border border-amber-200 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-                      </div>
-                    </div>
-
-                    {/* MORNING TO-DO FORM & CARRY OVER */}
-                    <div className="p-5 border-b border-slate-100 bg-slate-50/60">
-                      <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                          Morning To-Do Plan
-                        </h4>
-                        <button
-                          type="button"
-                          onClick={() => handleCarryOverUnfinished(person)}
-                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline underline-offset-2"
-                        >
-                          Carry Over Unfinished ({getYesterdayISO(state.selectedDate)})
-                        </button>
-                      </div>
-
-                      <form onSubmit={(e) => handleAddMorningTask(person, e)} className="space-y-2.5">
-                        <input
-                          type="text"
-                          placeholder={`Add morning task for ${person}...`}
-                          value={form.title}
-                          onChange={(e) =>
-                            setNewTaskForms((prev) => ({
-                              ...prev,
-                              [person]: { ...prev[person], title: e.target.value },
-                            }))
-                          }
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            value={form.category}
-                            onChange={(e) =>
-                              setNewTaskForms((prev) => ({
-                                ...prev,
-                                [person]: { ...prev[person], category: e.target.value },
-                              }))
-                            }
-                            className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                          >
-                            {CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {cat}
-                              </option>
-                            ))}
-                          </select>
-
-                          <select
-                            value={form.priority}
-                            onChange={(e) =>
-                              setNewTaskForms((prev) => ({
-                                ...prev,
-                                [person]: { ...prev[person], priority: e.target.value },
-                              }))
-                            }
-                            className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                          >
-                            {PRIORITIES.map((pri) => (
-                              <option key={pri} value={pri}>
-                                {pri} Priority
-                              </option>
-                            ))}
-                          </select>
-
-                          <button
-                            type="submit"
-                            className="ml-auto px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition shadow-xs"
-                          >
-                            + Add Morning Task
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-
-                    {/* TASK LIST & END-OF-DAY (EOD) EXECUTION CARDS */}
-                    <div className="p-5 space-y-3.5 flex-1">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                          Tasks &amp; End-of-Day Work Log ({tasks.length})
-                        </h4>
-                        <span className="text-[11px] text-slate-400">
-                          {isUnlocked ? 'Click fields to update EOD' : 'Unlock PIN to edit'}
-                        </span>
-                      </div>
-
-                      {tasks.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-                          No tasks planned for {person} on {state.selectedDate}. Add a morning task above or carry over unfinished work.
-                        </div>
-                      ) : (
-                        tasks.map((task) => {
-                          const statusBadgeClass =
-                            task.status === 'Completed'
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                              : task.status === 'Partially Done'
-                              ? 'bg-amber-100 text-amber-800 border-amber-200'
-                              : task.status === 'Carried Over'
-                              ? 'bg-purple-100 text-purple-800 border-purple-200'
-                              : 'bg-slate-100 text-slate-700 border-slate-200';
-
-                          const priorityBadgeClass =
-                            task.priority === 'High'
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : task.priority === 'Medium'
-                              ? 'bg-sky-50 text-sky-700 border-sky-200'
-                              : 'bg-slate-50 text-slate-600 border-slate-200';
-
-                          return (
-                            <div
-                              key={task.id}
-                              className="rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300 transition space-y-3"
-                            >
-                              {/* Task Top Row */}
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="space-y-1">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${statusBadgeClass}`}>
-                                      {task.status}
-                                    </span>
-                                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${priorityBadgeClass}`}>
-                                      {task.priority}
-                                    </span>
-                                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                                      {task.category}
-                                    </span>
-                                    <span className="text-[11px] text-slate-400">
-                                      Logged {task.morningLoggedAt}
-                                    </span>
-                                  </div>
-                                  <p
-                                    className={`text-sm font-semibold ${
-                                      task.status === 'Completed'
-                                        ? 'line-through text-slate-400'
-                                        : 'text-slate-900'
-                                    }`}
-                                  >
-                                    {task.title}
-                                  </p>
-                                </div>
-
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (!canEditPerson(task.person)) {
-                                        openPinModal(task.person);
-                                        return;
-                                      }
-                                      setEodModalTaskId(task.id);
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
-                                  >
-                                    EOD Check-In
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteTask(task.id)}
-                                    className="text-slate-400 hover:text-rose-600 p-1 rounded-md transition"
-                                    title="Delete task"
-                                  >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
-                                  </button>
-                                </div>
-                              </div>
-
-                              {/* EOD Status & Time Spent Row */}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                                <label className="block">
-                                  <span className="text-[11px] font-semibold text-slate-500">
-                                    EOD Status
-                                  </span>
-                                  <select
-                                    value={task.status}
-                                    onChange={(e) => handleUpdateTask(task.id, { status: e.target.value })}
-                                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                  >
-                                    {STATUSES.map((st) => (
-                                      <option key={st} value={st}>
-                                        {st}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-
-                                <label className="block">
-                                  <span className="text-[11px] font-semibold text-slate-500">
-                                    Time Spent (minutes)
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="1440"
-                                    value={task.timeSpentMins ?? 0}
-                                    onChange={(e) =>
-                                      handleUpdateTask(task.id, {
-                                        timeSpentMins: Math.max(0, Number(e.target.value) || 0),
-                                      })
-                                    }
-                                    className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                  />
-                                </label>
-                              </div>
-
-                              {/* EOD Work Done Description */}
-                              <div>
-                                <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-                                  <span className="font-semibold">
-                                    EOD Work Done Description (What was accomplished / blockers)
-                                  </span>
-                                  {task.eodUpdatedAt && (
-                                    <span className="text-slate-400">Updated {task.eodUpdatedAt}</span>
-                                  )}
-                                </div>
-                                <textarea
-                                  rows="2"
-                                  placeholder="Describe what you finished in this task by end of day..."
-                                  value={task.eodDescription || ''}
-                                  onChange={(e) =>
-                                    handleUpdateTask(task.id, { eodDescription: e.target.value })
-                                  }
-                                  className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </main>
-
-          {/* FOOTER */}
-          <footer className="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 text-xs text-slate-500">
-            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-              <div>
-                <strong>TM Tracker</strong> · Built for <strong>Thiyanesh</strong> &amp; <strong>Meenal</strong> · Default PINs: Thiyanesh <code className="text-slate-700">1111</code>, Meenal <code className="text-slate-700">2222</code>
-              </div>
-              <div>
-                Auto EOD Check: <strong>9:40 PM Daily</strong> · Ready for Vercel + Google Sheets API
-              </div>
-            </div>
-          </footer>
-
-          {/* =================================================================== */}
-          {/* PIN LOCK MODAL                                                      */}
-          {/* =================================================================== */}
-          {pinModalTarget && (
-            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 animate-fade-slide-up">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-base font-bold text-slate-900">
-                    Unlock {pinModalTarget} Profile
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinModalTarget(null);
-                      setPinError('');
-                    }}
-                    className="text-slate-400 hover:text-slate-700 p-1"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-                <p className="text-xs text-slate-500 mb-4">
-                  Enter the 4-digit PIN for <strong>{pinModalTarget}</strong> to add morning tasks, start breaks, or update EOD logs.
-                </p>
-
-                <form onSubmit={handlePinSubmit} className="space-y-3">
+                <div className="flex items-center gap-2">
                   <input
                     type="password"
                     inputMode="numeric"
                     maxLength="4"
-                    autoFocus
-                    placeholder="••••"
+                    placeholder="PIN"
                     value={pinInput}
-                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    className="w-full text-center tracking-[0.6em] text-2xl font-bold py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    onChange={(e) => {
+                      setPinError('');
+                      setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    }}
+                    className="w-24 text-center tracking-widest font-bold text-sm px-3 py-1.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900"
                   />
-                  {pinError && (
-                    <p className="text-xs font-medium text-rose-600">{pinError}</p>
-                  )}
-                  <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+                  >
+                    Unlock
+                  </button>
+                </div>
+                {pinError && (
+                  <p className="w-full text-xs text-rose-600 font-medium">{pinError}</p>
+                )}
+              </form>
+            ) : (
+              /* CLEAN MORNING TASK ENTRY BAR */
+              <form
+                onSubmit={handleAddMorningTask}
+                className="bg-white rounded-2xl border border-slate-200 p-2.5 flex items-center gap-2 shadow-2xs"
+              >
+                <input
+                  type="text"
+                  placeholder={`Add a morning task for ${activePerson}...`}
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="flex-1 min-w-0 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                <select
+                  value={newPriority}
+                  onChange={(e) => setNewPriority(e.target.value)}
+                  aria-label="Priority"
+                  className="px-2.5 py-2 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700 focus:outline-none"
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {p === 'Medium' ? 'Med' : p}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shrink-0"
+                >
+                  Add
+                </button>
+              </form>
+            )}
+
+            {/* CLEAN TASK LIST */}
+            <div className="space-y-2.5">
+              {visibleTasks.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-dashed border-slate-200 py-12 px-4 text-center">
+                  <p className="text-sm text-slate-500">
+                    No tasks for {activePerson} on {selectedDate}.
+                  </p>
+                </div>
+              ) : (
+                visibleTasks.map((task) => {
+                  const isDone = task.status === 'Completed';
+                  const priorityDot =
+                    task.priority === 'High'
+                      ? 'bg-rose-500'
+                      : task.priority === 'Medium'
+                      ? 'bg-amber-400'
+                      : 'bg-slate-300';
+
+                  return (
+                    <div
+                      key={task.taskId}
+                      className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3.5 flex items-center justify-between gap-3 hover:border-slate-300 transition"
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <button
+                          type="button"
+                          disabled={!isUnlocked}
+                          onClick={() => handleQuickToggleComplete(task)}
+                          aria-label="Toggle completed"
+                          className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
+                            isDone
+                              ? 'bg-emerald-500 border-emerald-500 text-white'
+                              : 'border-slate-300 hover:border-slate-500'
+                          } ${!isUnlocked ? 'cursor-default opacity-80' : ''}`}
+                        >
+                          {isDone && (
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </button>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${priorityDot}`} title={`${task.priority} Priority`} />
+                            <p
+                              className={`text-sm font-medium truncate ${
+                                isDone ? 'line-through text-slate-400' : 'text-slate-900'
+                              }`}
+                            >
+                              {task.title}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-400">
+                            {task.status !== 'Pending' && task.status !== 'Completed' && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">
+                                {task.status}
+                              </span>
+                            )}
+                            {Number(task.timeSpentMins) > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                                {formatMins(task.timeSpentMins)}
+                              </span>
+                            )}
+                            {task.eodDescription && (
+                              <span className="truncate max-w-[260px] text-slate-500">
+                                {task.eodDescription}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isUnlocked) return;
+                            setEodTask({ ...task });
+                          }}
+                          disabled={!isUnlocked}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                            isUnlocked
+                              ? 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                              : 'bg-slate-50 text-slate-400 cursor-not-allowed'
+                          }`}
+                        >
+                          EOD Log
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </main>
+
+          {/* COMPACT BOTTOM ACTION STRIP */}
+          <footer className="sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200/80">
+            <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={!isUnlocked}
+                onClick={handleToggleBreak}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+                  currentSession.activeBreakStartMs
+                    ? 'bg-amber-500 text-white border-amber-500'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                } ${!isUnlocked ? 'opacity-60 cursor-not-allowed' : ''}`}
+              >
+                <span>{currentSession.activeBreakStartMs ? 'Stop Break' : 'Break Timer'}</span>
+                <span className="px-1.5 py-0.5 rounded bg-black/10 font-mono">
+                  {formatMins(totalBreakDisplay)}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleFinishDayAndNotify}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"
+              >
+                Finish Day &amp; Notify
+              </button>
+            </div>
+          </footer>
+
+          {/* ================================================================= */}
+          {/* SIMPLE EOD CHECK-IN MODAL                                         */}
+          {/* ================================================================= */}
+          {eodTask && (
+            <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+              <form
+                onSubmit={handleSaveEodModal}
+                className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4 animate-slide-up"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      End-of-Day Check-In
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 mt-0.5">{eodTask.title}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEodTask(null)}
+                    className="text-slate-400 hover:text-slate-700 text-sm px-1"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Status Toggle Pills */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {['Completed', 'Partially Done', 'Carried Over'].map((st) => {
+                      const active = eodTask.status === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setEodTask((prev) => ({ ...prev, status: st }))}
+                          className={`py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                            active
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {st === 'Partially Done' ? 'Partial' : st}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Time Spent Numeric Input */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Time Spent (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="1440"
+                    value={eodTask.timeSpentMins ?? 0}
+                    onChange={(e) =>
+                      setEodTask((prev) => ({ ...prev, timeSpentMins: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  />
+                </div>
+
+                {/* EOD Work Done Description */}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    What was done in this task?
+                  </label>
+                  <textarea
+                    rows="3"
+                    placeholder="Write what you accomplished or any blockers..."
+                    value={eodTask.eodDescription || ''}
+                    onChange={(e) =>
+                      setEodTask((prev) => ({ ...prev, eodDescription: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleDeleteTask(eodTask.taskId);
+                      setEodTask(null);
+                    }}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  >
+                    Delete Task
+                  </button>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setPinModalTarget(null)}
+                      onClick={() => setEodTask(null)}
                       className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
+                      className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
                     >
-                      Unlock {pinModalTarget}
+                      Save
                     </button>
                   </div>
-                </form>
-              </div>
+                </div>
+              </form>
             </div>
           )}
 
-          {/* =================================================================== */}
-          {/* NOTIFICATION CENTER DRAWER ("NOTIFICATION BY THIYANESH")            */}
-          {/* =================================================================== */}
-          {drawerOpen && (
-            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
-              <div className="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col animate-fade-slide-up">
-                <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
-                  <div>
-                    <h3 className="text-sm font-bold">Notifications by Thiyanesh</h3>
-                    <p className="text-[11px] text-slate-300">
-                      Appreciation, EOD Coaching &amp; 9:40 PM Reminders
+          {/* ================================================================= */}
+          {/* SETTINGS & GOOGLE SHEETS SYNC MODAL                               */}
+          {/* ================================================================= */}
+          {settingsOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4 animate-slide-up">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900">Google Sheets Sync &amp; Settings</h3>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen(false)}
+                    className="text-slate-400 hover:text-slate-700 text-sm px-1"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Apps Script Web App URL */}
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Google Apps Script Web App URL
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    value={sheetUrl}
+                    onChange={(e) => setSheetUrl(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  />
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleTestConnection}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                    >
+                      Test &amp; Sync Now
+                    </button>
+                    {sheetUrl.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleCopyShareableLink}
+                        className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold hover:bg-slate-200"
+                      >
+                        {copiedShare ? 'Link Copied ✓' : 'Copy Link for Meenal'}
+                      </button>
+                    )}
+                  </div>
+                  {testResult && (
+                    <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 mt-1">
+                      {testResult}
                     </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleMarkAllRead}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 transition"
-                    >
-                      Mark all read
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDrawerOpen(false)}
-                      className="text-slate-300 hover:text-white p-1"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerNotifications('report')}
-                    className="flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                  >
-                    + Generate EOD Report
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerNotifications('reminder_940')}
-                    className="flex-1 px-3 py-2 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition"
-                  >
-                    + 9:40 PM Reminder
-                  </button>
-                </div>
-
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                  {state.notifications.length === 0 ? (
-                    <div className="text-center py-12 text-sm text-slate-500">
-                      No notifications yet. Generate an EOD report or trigger a 9:40 PM reminder above.
-                    </div>
-                  ) : (
-                    state.notifications.map((n) => {
-                      const badgeStyle =
-                        n.type === 'appreciation'
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                          : n.type === 'reminder_940'
-                          ? 'bg-amber-100 text-amber-900 border-amber-200'
-                          : 'bg-indigo-100 text-indigo-800 border-indigo-200';
-
-                      return (
-                        <div
-                          key={n.id}
-                          onClick={() =>
-                            setState((prev) => ({
-                              ...prev,
-                              notifications: prev.notifications.map((item) =>
-                                item.id === n.id ? { ...item, read: true } : item
-                              ),
-                            }))
-                          }
-                          className={`rounded-xl p-3.5 border transition cursor-pointer ${
-                            n.read
-                              ? 'bg-white border-slate-200'
-                              : 'bg-indigo-50/40 border-indigo-300 shadow-2xs'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeStyle}`}>
-                              For {n.recipient} · {n.type === 'reminder_940' ? '9:40 PM EOD' : n.type.toUpperCase()}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {n.date} · {n.createdAt}
-                            </span>
-                          </div>
-                          <div className="text-xs font-bold text-slate-900 mb-1">
-                            {n.title}
-                          </div>
-                          <p className="text-xs text-slate-700 leading-relaxed">
-                            {n.message}
-                          </p>
-                        </div>
-                      );
-                    })
                   )}
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* =================================================================== */}
-          {/* GOOGLE SHEETS SCHEMA & EXPORT MODAL                                 */}
-          {/* =================================================================== */}
-          {/* DEDICATED EOD CHECK-IN MODAL                                        */}
-          {/* =================================================================== */}
-          {eodModalTaskId && (() => {
-            const modalTask = state.tasks.find((t) => t.id === eodModalTaskId);
-            if (!modalTask) return null;
-            return (
-              <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-fade-slide-up space-y-4">
-                  <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
-                        End-of-Day Check-In · {modalTask.person}
-                      </span>
-                      <h3 className="text-base font-bold text-slate-900 mt-0.5">
-                        {modalTask.title}
-                      </h3>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEodModalTaskId(null)}
-                      className="text-slate-400 hover:text-slate-700 p-1"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="text-xs font-semibold text-slate-700">Completion Status</span>
-                      <select
-                        value={modalTask.status}
-                        onChange={(e) => handleUpdateTask(modalTask.id, { status: e.target.value })}
-                        className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800"
-                      >
-                        {STATUSES.map((st) => (
-                          <option key={st} value={st}>{st}</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block">
-                      <span className="text-xs font-semibold text-slate-700">Time Spent (minutes)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="1440"
-                        value={modalTask.timeSpentMins ?? 0}
-                        onChange={(e) =>
-                          handleUpdateTask(modalTask.id, {
-                            timeSpentMins: Math.max(0, Number(e.target.value) || 0),
-                          })
-                        }
-                        className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-800"
-                      />
-                    </label>
-                  </div>
-
-                  <label className="block">
-                    <span className="text-xs font-semibold text-slate-700">
-                      What was done in this task? (EOD Description)
-                    </span>
-                    <textarea
-                      rows="4"
-                      placeholder="Log specific outcomes, milestones achieved, or any blockers..."
-                      value={modalTask.eodDescription || ''}
-                      onChange={(e) =>
-                        handleUpdateTask(modalTask.id, { eodDescription: e.target.value })
-                      }
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  </label>
-
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setEodModalTaskId(null)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                    >
-                      Save EOD Log
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* =================================================================== */}
-          {/* GOOGLE SHEETS SCHEMA, WEBHOOK & PIN SETTINGS MODAL                  */}
-          {/* =================================================================== */}
-          {sheetsModalOpen && (
-            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 animate-fade-slide-up space-y-5">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                {/* Custom PINs */}
+                <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Google Sheets Sync, Phone Alerts &amp; PIN Settings
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Configure live Google Sheets webhook sync, customize 4-digit PINs, or export CSV.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSheetsModalOpen(false)}
-                    className="text-slate-400 hover:text-slate-700 p-1"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Custom 4-Digit PINs */}
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-800">Profile Security PINs (4 Digits)</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (pinEditForm.Thiyanesh.length === 4 && pinEditForm.Meenal.length === 4) {
-                          setState((prev) => ({
-                            ...prev,
-                            pins: { ...pinEditForm },
-                          }));
-                          setSyncStatusMsg('Updated 4-digit PINs for Thiyanesh & Meenal!');
-                        }
-                      }}
-                      className="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
-                    >
-                      Save PINs
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <label className="block">
-                      <span className="font-semibold text-slate-600">Thiyanesh PIN</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength="4"
-                        value={pinEditForm.Thiyanesh}
-                        onChange={(e) =>
-                          setPinEditForm((p) => ({
-                            ...p,
-                            Thiyanesh: e.target.value.replace(/\D/g, '').slice(0, 4),
-                          }))
-                        }
-                        className="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 font-mono font-bold text-slate-900"
-                      />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Thiyanesh PIN
                     </label>
-                    <label className="block">
-                      <span className="font-semibold text-slate-600">Meenal PIN</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength="4"
-                        value={pinEditForm.Meenal}
-                        onChange={(e) =>
-                          setPinEditForm((p) => ({
-                            ...p,
-                            Meenal: e.target.value.replace(/\D/g, '').slice(0, 4),
-                          }))
-                        }
-                        className="mt-1 w-full px-3 py-2 rounded-xl bg-white border border-slate-300 font-mono font-bold text-slate-900"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Google Sheets Config & Webhook */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <label className="block">
-                    <span className="font-semibold text-slate-600">Google Sheet Workbook Name</span>
                     <input
                       type="text"
-                      value={state.sheetsConfig.sheetTitle}
+                      inputMode="numeric"
+                      maxLength="4"
+                      value={pins.Thiyanesh}
                       onChange={(e) =>
-                        setState((prev) => ({
-                          ...prev,
-                          sheetsConfig: { ...prev.sheetsConfig, sheetTitle: e.target.value },
+                        setPins((p) => ({
+                          ...p,
+                          Thiyanesh: e.target.value.replace(/\D/g, '').slice(0, 4),
                         }))
                       }
-                      className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-medium text-slate-800"
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold"
                     />
-                  </label>
-                  <label className="block">
-                    <span className="font-semibold text-slate-600">Spreadsheet ID (for Vercel Env)</span>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Meenal PIN
+                    </label>
                     <input
                       type="text"
-                      value={state.sheetsConfig.sheetId}
+                      inputMode="numeric"
+                      maxLength="4"
+                      value={pins.Meenal}
                       onChange={(e) =>
-                        setState((prev) => ({
-                          ...prev,
-                          sheetsConfig: { ...prev.sheetsConfig, sheetId: e.target.value },
+                        setPins((p) => ({
+                          ...p,
+                          Meenal: e.target.value.replace(/\D/g, '').slice(0, 4),
                         }))
                       }
-                      className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800"
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold"
                     />
-                  </label>
-                  <label className="block sm:col-span-2">
-                    <span className="font-semibold text-slate-600">
-                      Live Sync Endpoint (Vercel /api/tasks or Google Apps Script Web App URL)
-                    </span>
-                    <input
-                      type="url"
-                      placeholder="https://script.google.com/macros/s/.../exec or https://your-app.vercel.app/api/tasks"
-                      value={state.sheetsConfig.webhookUrl || ''}
-                      onChange={(e) =>
-                        setState((prev) => ({
-                          ...prev,
-                          sheetsConfig: { ...prev.sheetsConfig, webhookUrl: e.target.value },
-                        }))
-                      }
-                      className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800"
-                    />
-                  </label>
+                  </div>
                 </div>
 
-                {syncStatusMsg && (
-                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-medium text-emerald-800">
-                    {syncStatusMsg}
-                  </div>
-                )}
-
-                <div className="rounded-xl bg-slate-900 text-slate-100 p-4 text-xs space-y-2">
-                  <div className="font-bold text-indigo-300">
-                    3 Tabs in &ldquo;{state.sheetsConfig.sheetTitle}&rdquo;
-                  </div>
-                  <p className="text-slate-300 leading-relaxed">
-                    <strong>1. Daily_Tasks:</strong> Task_ID, Date, Person, Morning_Task, Category, Priority, Morning_Logged_At, Status, Time_Spent_Mins, EOD_Work_Description, EOD_Updated_At
-                  </p>
-                  <p className="text-slate-300 leading-relaxed">
-                    <strong>2. Daily_Session_Logs:</strong> Session_ID, Date, Person, Day_Start_Time, Day_End_Time, Total_Break_Mins, Break_Notes, Completion_Rate_%, Notification_By_Thiyanesh
-                  </p>
-                  <p className="text-slate-300 leading-relaxed">
-                    <strong>3. Analytics_Dashboard:</strong> Formula-driven side-by-side summary for Thiyanesh &amp; Meenal.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSyncToGoogleSheetsWebhook}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                    >
-                      <span>Sync Now to Google Sheets</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadTasksCSV(state.tasks, state.sessions)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition"
-                    >
-                      <span>Download CSV</span>
-                    </button>
-                  </div>
-
+                {/* Phone Alerts Permission */}
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <span className="text-xs text-slate-600">Native Phone Alerts (9:40 PM &amp; EOD)</span>
                   <button
                     type="button"
-                    onClick={() => setSheetsModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                    onClick={() =>
+                      fireNativePhonePush(
+                        'Notification by Thiyanesh',
+                        'Thiyanesh appreciates you.. phone alerts are active 🥳'
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
                   >
-                    Done
+                    Enable / Test Alert
                   </button>
                 </div>
               </div>
@@ -2330,8 +1136,7 @@
       );
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
 </body>
 </html>
